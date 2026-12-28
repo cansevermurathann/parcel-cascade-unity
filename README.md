@@ -4,7 +4,7 @@ A Unity/C# delivery puzzle prototype: tap a connected group of two or more
 matching parcels, meet the delivery quotas, and finish before moves run out.
 Letters identify the colors, so the board does not rely on color alone.
 
-**Status:** source prototype. The engine-free C# rules compile and pass 13
+**Status:** source prototype. The engine-free C# rules compile and pass 18
 automated specifications, including 200 seeded simulations. Unity Editor import,
 Play Mode, save persistence and a Windows build still require an actual Unity
 run. A green headless CI job does **not** certify the Unity presentation layer.
@@ -17,7 +17,7 @@ run. A green headless CI job does **not** certify the Unity presentation layer.
 3. Open `Assets/Scenes/ParcelCascade.unity`, then press **Play**.
 4. Click/tap a group of adjacent parcels with the same letter. Diagonals do not
    connect. Invalid/singleton taps do not spend moves. Larger groups score more.
-5. Deliver the shown A/B/C/D quotas. Use **Hint**, **Retry**, or **Pause**. Finish a
+5. Deliver the shown A/B/C/D quotas. Use **Hint**, **Undo**, **Retry**, or **Pause**. Finish a
    route to advance through three levels. The game resumes a valid saved route.
 
 The scene bootstraps the Canvas, tile buttons, camera and event system in C#.
@@ -50,6 +50,20 @@ The visual layer reuses one button per cell. It shrinks a cleared group before
 showing the resolved board; it does not yet animate individual falling trajectories.
 No frame-rate, memory-budget or device-performance claim is made.
 
+## Undo without rerolling the board
+
+**Undo** restores the previous board, delivery counts, score, move budget and
+random-generator state. It is also available on the win/loss dialog, so a last-move
+mistake does not require a complete restart. Invalid taps do not create undo
+entries. Repeated undo stops at the initial board.
+
+The prototype intentionally makes undo free. Retapping the same group gives the
+same refill; undo cannot reroll favorable parcels. The accepted-command save log
+removes undone moves, and restoring a saved game reconstructs the undo stack.
+Snapshots are bounded by the level's move limit (maximum 200), with at most 144
+cells and five delivery counters per snapshot. Unity button/dialog playtesting
+remains pending; the state/PRNG/replay invariants are verified in C# tests.
+
 ## Tests
 
 Install the .NET 10 SDK, then run the same C# rule specifications without Unity:
@@ -61,12 +75,14 @@ python3 tools/validate_project.py
 
 On Windows use `python` in place of `python3`. No NuGet test framework is needed
 for the headless runner. In Unity, open **Window > General > Test Runner > EditMode**
-to run the same 13 specifications through NUnit. Unity's Test Framework is a
+to run the same 18 specifications through NUnit. Unity's Test Framework is a
 separate package dependency; it is not downloaded by the headless C# runner.
 
 Coverage includes connectivity/no row wrapping, invalid-input immutability,
 gravity, scoring/collection, final-move win, terminal loss, replay, malformed logs,
-copy isolation, dead-board repair, hints, invalid rules and 200 seeded simulations.
+copy isolation, dead-board repair, hints, invalid rules, undo/replay/terminal-state
+restoration and 200 seeded simulations. Undo/refill identity is also exercised
+across 200 seeds.
 CI runs the headless specifications and asset-metadata checks on Linux and Windows.
 
 ## Build and verification boundary

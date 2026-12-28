@@ -70,9 +70,10 @@ namespace ParcelCascade.Unity
             ratio.aspectRatio = (float)game.Rules.Width / game.Rules.Height;
             BuildTiles();
             message = TextAt("", safeRoot, .07f, .155f, .93f, .225f, 22, new Color32(206, 219, 240, 255));
-            ButtonAt("HINT", safeRoot, .07f, .07f, .32f, .14f, () => StartCoroutine(ShowHint()));
-            ButtonAt("RETRY", safeRoot, .375f, .07f, .625f, .14f, Restart);
-            ButtonAt("PAUSE", safeRoot, .68f, .07f, .93f, .14f, () => { if (busy) return; paused = true; ShowModal("Route paused", "Your parcels are safe. Resume when ready.", "RESUME", Resume); });
+            ButtonAt("HINT", safeRoot, .04f, .07f, .25f, .14f, () => StartCoroutine(ShowHint()));
+            ButtonAt("UNDO", safeRoot, .27f, .07f, .48f, .14f, Undo);
+            ButtonAt("RETRY", safeRoot, .50f, .07f, .71f, .14f, Restart);
+            ButtonAt("PAUSE", safeRoot, .73f, .07f, .94f, .14f, () => { if (busy) return; paused = true; ShowModal("Route paused", "Your parcels are safe. Resume when ready.", "RESUME", Resume); });
             TextAt("Bigger groups earn more. Letters identify every color.", safeRoot, .07f, .015f, .93f, .06f, 16, new Color32(161, 179, 210, 255));
         }
 
@@ -161,6 +162,14 @@ namespace ParcelCascade.Unity
         }
 
         private void Resume() { paused = false; if (overlay != null) Destroy(overlay); }
+        private void Undo()
+        {
+            if (busy || paused) return;
+            if (!game.TryUndo()) { message.text = "No delivery to undo yet."; return; }
+            Resume();
+            Refresh("Last delivery undone. Same board, same refill: try a different route.");
+            if (!SessionSave.Write(level, game)) message.text += " Save unavailable.";
+        }
         private void Restart()
         {
             if (busy) return;
@@ -179,8 +188,10 @@ namespace ParcelCascade.Unity
             var dim = Panel("Modal", safeRoot, 0, 0, 1, 1, new Color(0, 0, 0, .82f)); overlay = dim.gameObject;
             var card = Panel("Card", dim, .07f, .31f, .93f, .69f, new Color32(35, 49, 81, 255));
             TextAt(heading, card, .06f, .67f, .94f, .9f, 36, Color.white, FontStyle.Bold);
-            TextAt(body, card, .08f, .35f, .92f, .65f, 23, Color.white);
-            ButtonAt(action, card, .12f, .1f, .88f, .3f, callback);
+            TextAt(body, card, .08f, .43f, .92f, .65f, 23, Color.white);
+            ButtonAt(action, card, .12f, .22f, .88f, .4f, callback);
+            if (game.Status != SessionStatus.Playing && game.CanUndo)
+                ButtonAt("UNDO LAST DELIVERY", card, .12f, .04f, .88f, .2f, Undo);
         }
 
         private void Update()
