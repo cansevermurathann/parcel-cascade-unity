@@ -21,7 +21,12 @@ namespace ParcelCascade.Specifications
             Case("dead board repair preserves inventory and moves", DeadBoard),
             Case("largest-group hint does not consume a move", Hint),
             Case("invalid level bounds and colors are rejected", InvalidRules),
-            Case("200 seeded simulations retain invariants and terminate", SeededSimulation)
+            Case("200 seeded simulations retain invariants and terminate", SeededSimulation),
+            Case("undo restores board, deliveries, moves and score", UndoRestoresState),
+            Case("undo restores random state and replay journal", UndoRestoresRandom),
+            Case("undo can reopen won and lost sessions", UndoTerminal),
+            Case("empty and invalid moves cannot create undo state", UndoBoundaries),
+            Case("restored sessions support multiple undo steps", UndoAfterReplay)
         };
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -140,6 +145,64 @@ namespace ParcelCascade.Specifications
                 var replay = GameSession.Replay(rules, game.CopyHistory());
                 Equal(game.CopyBoard(), replay.CopyBoard());
             }
+        }
+
+        private static void UndoRestoresState()
+        {
+            var game = new GameSession(Rules(), new int[9]);
+            int[] original = game.CopyBoard();
+            game.Tap(0);
+            Check(game.CanUndo && game.TryUndo(), "accepted move cannot be undone");
+            Equal(original, game.CopyBoard());
+            Check(game.MovesLeft == 10 && game.Score == 0 && game.Collected(0) == 0 && game.CopyHistory().Length == 0,
+                "undo lost counters or history");
+        }
+        private static void UndoRestoresRandom()
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var rules = new LevelRules(7, 8, 30, seed, 20, 20, 20, 20);
+                var game = new GameSession(rules);
+                int tap = game.Hint()[0];
+                var first = game.Tap(tap); int[] firstBoard = game.CopyBoard(); int firstScore = game.Score;
+                Check(game.TryUndo(), "undo failed");
+                var second = game.Tap(tap);
+                Equal(firstBoard, game.CopyBoard());
+                Equal(first.Cleared, second.Cleared);
+                Check(first.Shuffled == second.Shuffled && game.Score == firstScore, "undo rerolled randomness or scoring");
+                Equal(game.CopyBoard(), GameSession.Replay(rules, game.CopyHistory()).CopyBoard());
+            }
+        }
+        private static void UndoTerminal()
+        {
+            foreach (bool win in new[] { false, true })
+            {
+                var rules = win ? new LevelRules(3, 3, 1, 42, 1, 0) : new LevelRules(3, 3, 1, 42, 0, 100);
+                var game = new GameSession(rules, new int[9]);
+                game.Tap(0);
+                Check(game.Status != SessionStatus.Playing && game.TryUndo(), "terminal session cannot be reopened");
+                Check(game.Status == SessionStatus.Playing && game.MovesLeft == 1, "terminal undo state incorrect");
+                Check(game.Tap(0).Accepted, "reopened session rejected input");
+            }
+        }
+        private static void UndoBoundaries()
+        {
+            var game = new GameSession(Rules());
+            Check(!game.CanUndo && !game.TryUndo(), "empty undo accepted");
+            game.Tap(-1);
+            Check(!game.CanUndo, "invalid tap created snapshot");
+            game.Tap(game.Hint()[0]); game.TryUndo();
+            Check(!game.TryUndo() && game.MovesLeft == 10, "undo went before initial state");
+        }
+        private static void UndoAfterReplay()
+        {
+            var rules = Rules(20);
+            var game = new GameSession(rules);
+            for (int i = 0; i < 5; i++) game.Tap(game.Hint()[0]);
+            var restored = GameSession.Replay(rules, game.CopyHistory());
+            for (int i = 0; i < 5; i++) Check(restored.TryUndo(), "restored undo stack incomplete");
+            Equal(restored.CopyBoard(), new GameSession(rules).CopyBoard());
+            Check(restored.Score == 0 && restored.MovesLeft == 20 && !restored.CanUndo, "restored undo counters incorrect");
         }
     }
 }

@@ -50,10 +50,12 @@ namespace ParcelCascade.Core
         private readonly int[] cells;
         private readonly int[] collected;
         private readonly List<int> history = new List<int>();
+        private readonly Stack<MoveSnapshot> undo = new Stack<MoveSnapshot>();
         private uint random;
         public LevelRules Rules { get; }
         public int MovesLeft { get; private set; }
         public int Score { get; private set; }
+        public bool CanUndo => undo.Count > 0;
         public SessionStatus Status { get; private set; }
         public int Cell(int index) => cells[index];
         public int Collected(int color) => collected[color];
@@ -130,6 +132,8 @@ namespace ParcelCascade.Core
         {
             int[] group = Status == SessionStatus.Playing ? GroupAt(index) : Array.Empty<int>();
             if (group.Length < 2) return new MoveResult(false, -1, Array.Empty<int>(), false);
+            // At most MoveLimit snapshots; invalid taps do not create history.
+            undo.Push(new MoveSnapshot(cells, collected, random, MovesLeft, Score));
             int color = cells[index];
             foreach (int cell in group) cells[cell] = -1;
             collected[color] += group.Length;
@@ -141,6 +145,32 @@ namespace ParcelCascade.Core
             Status = complete ? SessionStatus.Won : MovesLeft == 0 ? SessionStatus.Lost : SessionStatus.Playing;
             bool shuffled = Status == SessionStatus.Playing && EnsurePlayable();
             return new MoveResult(true, color, group, shuffled);
+        }
+
+        public bool TryUndo()
+        {
+            if (!CanUndo) return false;
+            MoveSnapshot previous = undo.Pop();
+            Array.Copy(previous.Board, cells, cells.Length);
+            Array.Copy(previous.Delivered, collected, collected.Length);
+            random = previous.Random;
+            MovesLeft = previous.MovesLeft;
+            Score = previous.Score;
+            Status = SessionStatus.Playing;
+            history.RemoveAt(history.Count - 1);
+            return true;
+        }
+
+        private sealed class MoveSnapshot
+        {
+            public readonly int[] Board, Delivered;
+            public readonly uint Random;
+            public readonly int MovesLeft, Score;
+            public MoveSnapshot(int[] board, int[] delivered, uint random, int movesLeft, int score)
+            {
+                Board = (int[])board.Clone(); Delivered = (int[])delivered.Clone();
+                Random = random; MovesLeft = movesLeft; Score = score;
+            }
         }
 
         private void CollapseAndRefill()

@@ -11,12 +11,15 @@ workspace. Headless C# tests are separate and must not be reported as Play Mode 
 - [ ] Rapid taps during clear/hint animations cannot spend additional moves.
 - [ ] All goals complete on the last move produces a win, not a loss.
 - [ ] Pause blocks board input; resume and retry remain responsive.
+- [ ] Undo restores moves, goals and score, including from win/loss dialogs.
+- [ ] Retapping after undo produces the same refill; rapid taps cannot double-undo.
+- [ ] Save/reopen after undo preserves the shortened history and remaining undo stack.
 - [ ] Win advances routes; retry replays the same starting seed.
 - [ ] Quit/reopen during a route restores board, moves and score.
 - [ ] A completed saved route opens its win/loss dialog after restart.
 - [ ] Malformed or old-config saves start a new session without data leakage.
 - [ ] An unwritable save location shows feedback without breaking gameplay.
-- [ ] Run all 13 EditMode specifications using Unity's Test Runner.
+- [ ] Run all 18 EditMode specifications using Unity's Test Runner.
 - [ ] Create a level catalog with changed dimensions/color counts; UI adapts.
 - [ ] Build Windows player, launch it, and repeat a route outside the Editor.
 - [ ] Capture a short actual gameplay clip and a screenshot; label tested platform.
