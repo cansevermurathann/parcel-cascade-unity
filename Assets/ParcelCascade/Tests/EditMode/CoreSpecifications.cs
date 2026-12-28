@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ParcelCascade.Core;
+
+namespace ParcelCascade.Specifications
+{
+    public static class CoreSpecifications
+    {
+        public static KeyValuePair<string, Action>[] Cases => new[]
+        {
+            Case("four-way connectivity excludes diagonals and row wrapping", Connectivity),
+            Case("singleton and out-of-bounds taps are free", InvalidTaps),
+            Case("gravity preserves survivor order in each column", Gravity),
+            Case("valid moves collect parcels and award group squared score", ScoreAndCollection),
+            Case("goal completion wins on the last move", LastMoveWin),
+            Case("exhausted moves lose and terminal input is ignored", TerminalLoss),
+            Case("same seed and commands reproduce every board and score", Replay),
+            Case("illegal and oversized replay logs are rejected", InvalidReplay),
+            Case("level and board snapshots cannot mutate model state", Isolation),
+            Case("dead board repair preserves inventory and moves", DeadBoard),
+            Case("largest-group hint does not consume a move", Hint),
+            Case("invalid level bounds and colors are rejected", InvalidRules),
+            Case("200 seeded simulations retain invariants and terminate", SeededSimulation)
+        };
+
+        private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
+        private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
+        private static LevelRules Rules(int moves = 10, int seed = 42) => new LevelRules(3, 3, moves, seed, 100, 100, 100);
+        private static void Equal(int[] first, int[] second) => Check(first.SequenceEqual(second), "arrays differ");
+        private static void Throws(Action action)
+        {
+            try { action(); } catch (ArgumentException) { return; }
+            throw new Exception("expected argument rejection");
+        }
+
+        private static void Connectivity()
+        {
+            var game = new GameSession(Rules(), new[] { 2, 0, 1, 1, 2, 2, 0, 0, 1 });
+            Equal(game.GroupAt(2), new[] { 2 });
+            Equal(game.GroupAt(6).OrderBy(i => i).ToArray(), new[] { 6, 7 });
+        }
+        private static void InvalidTaps()
+        {
+            var game = new GameSession(Rules(), new[] { 0, 1, 1, 2, 2, 0, 0, 1, 2 });
+            int[] before = game.CopyBoard();
+            foreach (int index in new[] { -1, 0, 9, int.MaxValue }) Check(!game.Tap(index).Accepted, "illegal tap accepted");
+            Equal(before, game.CopyBoard());
+            Check(game.MovesLeft == 10 && game.Score == 0 && game.CopyHistory().Length == 0, "invalid tap mutated state");
+        }
+        private static void Gravity()
+        {
+            var game = new GameSession(Rules(), new[] { 0, 0, 1, 1, 1, 2, 2, 2, 0 });
+            var move = game.Tap(0);
+            Check(move.Accepted && !move.Shuffled, "unexpected shuffle");
+            Check(game.Cell(0) == 1 && game.Cell(3) == 2 && game.Cell(1) == 1 && game.Cell(4) == 2, "gravity changed survivor order");
+            Check(game.Cell(2) == 1 && game.Cell(5) == 2 && game.Cell(8) == 0, "untouched column changed");
+        }
+        private static void ScoreAndCollection()
+        {
+            var game = new GameSession(Rules(), Enumerable.Repeat(0, 9).ToArray());
+            var move = game.Tap(4);
+            Check(move.Cleared.Length == 9 && game.Score == 810 && game.Collected(0) == 9 && game.MovesLeft == 9, "incorrect score or quota");
+        }
+        private static void LastMoveWin()
+        {
+            var game = new GameSession(new LevelRules(3, 3, 1, 42, 1, 0), new int[9]);
+            game.Tap(0);
+            Check(game.Status == SessionStatus.Won && game.MovesLeft == 0, "last-move win became loss");
+            Check(!game.Tap(0).Accepted, "won game accepted input");
+        }
+        private static void TerminalLoss()
+        {
+            var game = new GameSession(new LevelRules(3, 3, 1, 42, 0, 100), new int[9]);
+            game.Tap(0);
+            int[] board = game.CopyBoard();
+            Check(game.Status == SessionStatus.Lost && !game.Tap(0).Accepted, "loss is not terminal");
+            Equal(board, game.CopyBoard());
+        }
+        private static void Replay()
+        {
+            var game = new GameSession(Rules(30));
+            while (game.Status == SessionStatus.Playing) game.Tap(game.Hint()[0]);
+            var restored = GameSession.Replay(Rules(30), game.CopyHistory());
+            Equal(game.CopyBoard(), restored.CopyBoard());
+            Check(game.Score == restored.Score && game.Status == restored.Status && game.MovesLeft == restored.MovesLeft, "replay differs");
+            for (int c = 0; c < 3; c++) Check(game.Collected(c) == restored.Collected(c), "replay delivery differs");
+        }
+        private static void InvalidReplay()
+        {
+            Throws(() => GameSession.Replay(Rules(), null));
+            Throws(() => GameSession.Replay(Rules(), new[] { -1 }));
+            Throws(() => GameSession.Replay(Rules(1), new[] { 0, 0 }));
+        }
+        private static void Isolation()
+        {
+            int[] targets = { 20, 20 };
+            var rules = new LevelRules(3, 3, 10, 42, targets);
+            targets[0] = 0;
+            var game = new GameSession(rules);
+            int original = game.Cell(0);
+            int[] board = game.CopyBoard(); board[0] = -99;
+            Check(rules.Target(0) == 20 && game.Cell(0) == original, "caller mutated model");
+        }
+        private static void DeadBoard()
+        {
+            int[] dead = { 0, 1, 0, 1, 0, 1, 0, 1, 0 };
+            var game = new GameSession(new LevelRules(3, 3, 10, 0, 20, 20), dead);
+            Check(game.Hint().Length >= 2 && game.MovesLeft == 10, "dead board not repaired for free");
+            Equal(dead.OrderBy(i => i).ToArray(), game.CopyBoard().OrderBy(i => i).ToArray());
+            Equal(dead, new[] { 0, 1, 0, 1, 0, 1, 0, 1, 0 });
+        }
+        private static void Hint()
+        {
+            var game = new GameSession(Rules(), new int[9]);
+            Equal(game.Hint().OrderBy(i => i).ToArray(), Enumerable.Range(0, 9).ToArray());
+            Check(game.MovesLeft == 10, "hint spent a move");
+        }
+        private static void InvalidRules()
+        {
+            Throws(() => new LevelRules(2, 3, 10, 1, 5, 5));
+            Throws(() => new LevelRules(3, 3, 0, 1, 5, 5));
+            Throws(() => new LevelRules(3, 3, 10, 1, 0, 0));
+            Throws(() => new GameSession(Rules(), new int[8]));
+            Throws(() => new GameSession(Rules(), Enumerable.Repeat(-1, 9).ToArray()));
+        }
+        private static void SeededSimulation()
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var rules = new LevelRules(7, 8, 30, seed, 20, 20, 20, 20);
+                var game = new GameSession(rules);
+                while (game.Status == SessionStatus.Playing)
+                {
+                    int[] hint = game.Hint(); Check(hint.Length >= 2, "live game has no legal move");
+                    int moves = game.MovesLeft; game.Tap(hint[0]);
+                    Check(game.MovesLeft == moves - 1, "move budget did not decrease");
+                    Check(game.CopyBoard().All(c => c >= 0 && c < 4), "board contains empty or invalid parcel");
+                }
+                var replay = GameSession.Replay(rules, game.CopyHistory());
+                Equal(game.CopyBoard(), replay.CopyBoard());
+            }
+        }
+    }
+}

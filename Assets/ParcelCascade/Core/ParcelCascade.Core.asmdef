@@ -1,0 +1,5 @@
+{
+  "name": "ParcelCascade.Core",
+  "rootNamespace": "ParcelCascade.Core",
+  "noEngineReferences": true
+}

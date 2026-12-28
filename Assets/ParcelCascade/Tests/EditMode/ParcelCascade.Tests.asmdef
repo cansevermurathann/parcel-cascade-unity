@@ -1,0 +1,12 @@
+{
+  "name": "ParcelCascade.Tests",
+  "references": [
+    "ParcelCascade.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "ParcelCascade.Editor",
+  "references": [
+    "ParcelCascade.Runtime",
+    "ParcelCascade.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}
