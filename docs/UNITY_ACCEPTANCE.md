@@ -33,8 +33,10 @@ production deployment are outside the current verified scope.
 The shared checkpoint/store code now runs ten persistence specifications in the
 .NET headless runner, with real temporary-directory reads and replacements. The
 codec used by those tests is test-only text, not Unity JSON. The shared total is
-31 specifications. This evidence does not check any Unity acceptance box above.
+34 specifications. This evidence does not check any Unity acceptance box above.
 
 When Editor access becomes available, specifically check an existing version-1
 JSON save, a missing `version`, truncated JSON, save/reopen after undo, and an
 unwritable persistentDataPath. Record Editor version, OS and player backend.
+
+- [ ] Hint feedback shows predicted score and useful deliveries without clipping; compare it with the subsequent move.

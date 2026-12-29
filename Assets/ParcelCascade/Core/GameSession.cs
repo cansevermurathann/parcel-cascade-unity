@@ -44,6 +44,17 @@ namespace ParcelCascade.Core
         { Accepted = accepted; Color = color; Cleared = cleared; Shuffled = shuffled; }
     }
 
+    public sealed class MovePreview
+    {
+        public bool IsLegal { get; }
+        public int Color { get; }
+        public int ParcelCount { get; }
+        public int ScoreGain { get; }
+        public int UsefulDeliveries { get; }
+        internal MovePreview(bool legal, int color, int count, int score, int deliveries)
+        { IsLegal = legal; Color = color; ParcelCount = count; ScoreGain = score; UsefulDeliveries = deliveries; }
+    }
+
     // Engine-free model. Row zero is the bottom. UI animation never owns rules.
     public sealed class GameSession
     {
@@ -137,6 +148,18 @@ namespace ParcelCascade.Core
             return best;
         }
 
+        // Predict only immediate clearing effects; no refill simulation or random consumption.
+        public MovePreview Preview(int index)
+        {
+            int[] group = Status == SessionStatus.Playing ? GroupAt(index) : Array.Empty<int>();
+            if (group.Length < 2) return new MovePreview(false, -1, 0, 0, 0);
+            int color = cells[index];
+            return new MovePreview(true, color, group.Length, GroupScore(group.Length),
+                Math.Min(group.Length, Remaining(color)));
+        }
+
+        private static int GroupScore(int count) => count * count * 10;
+
         public MoveResult Tap(int index)
         {
             int[] group = Status == SessionStatus.Playing ? GroupAt(index) : Array.Empty<int>();
@@ -146,7 +169,7 @@ namespace ParcelCascade.Core
             int color = cells[index];
             foreach (int cell in group) cells[cell] = -1;
             collected[color] += group.Length;
-            Score += group.Length * group.Length * 10;
+            Score += GroupScore(group.Length);
             MovesLeft--; history.Add(index);
             CollapseAndRefill();
             bool complete = true;

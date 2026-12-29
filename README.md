@@ -4,7 +4,7 @@ A Unity/C# delivery puzzle prototype: tap a connected group of two or more
 matching parcels, meet the delivery quotas, and finish before moves run out.
 Letters identify the colors, so the board does not rely on color alone.
 
-**Status:** source prototype. The engine-free C# rules compile and pass 31
+**Status:** source prototype. The engine-free C# rules compile and pass 34
 automated specifications, including 200 seeded simulations. Unity Editor import,
 Play Mode, Unity save integration and a Windows build still require an actual Unity
 run. A green headless CI job does **not** certify the Unity presentation layer.
@@ -76,7 +76,7 @@ python3 tools/validate_project.py
 
 On Windows use `python` in place of `python3`. No NuGet test framework is needed
 for the headless runner. In Unity, open **Window > General > Test Runner > EditMode**
-to run the same 31 specifications through NUnit. Unity's Test Framework is a
+to run the same 34 specifications through NUnit. Unity's Test Framework is a
 separate package dependency; it is not downloaded by the headless C# runner.
 
 Coverage includes connectivity/no row wrapping, invalid-input immutability,
@@ -155,3 +155,17 @@ non-mutating queries and terminal sessions. Unity hint animation remains unteste
 Persistence coverage also exercises real-file saves for untouched, won and lost
 sessions, including terminal input rejection and undo after reopening. These
 remain headless store tests with the test codec, not Unity player execution.
+
+## Move previews
+
+`GameSession.Preview(index)` returns an immutable summary of immediate clearing
+effects: legality, color, group size, score gain and useful deliveries capped at
+the remaining quota. Illegal/singleton/terminal queries return zero effects and
+color -1. The query never spends a move, changes history or consumes PRNG state.
+Hint feedback now displays the suggested group's score and quota contribution
+in the Unity source; its layout still needs Play Mode review. Preview does not
+predict refill, future groups, or the chance of winning.
+
+Three specifications check exact effects, invalid/terminal boundaries and 100
+seeds with repeated queries followed by comparison against an unqueried control.
+The same score helper is used by preview and move execution.
