@@ -4,7 +4,7 @@ A Unity/C# delivery puzzle prototype: tap a connected group of two or more
 matching parcels, meet the delivery quotas, and finish before moves run out.
 Letters identify the colors, so the board does not rely on color alone.
 
-**Status:** source prototype. The engine-free C# rules compile and pass 27
+**Status:** source prototype. The engine-free C# rules compile and pass 30
 automated specifications, including 200 seeded simulations. Unity Editor import,
 Play Mode, Unity save integration and a Windows build still require an actual Unity
 run. A green headless CI job does **not** certify the Unity presentation layer.
@@ -76,7 +76,7 @@ python3 tools/validate_project.py
 
 On Windows use `python` in place of `python3`. No NuGet test framework is needed
 for the headless runner. In Unity, open **Window > General > Test Runner > EditMode**
-to run the same 27 specifications through NUnit. Unity's Test Framework is a
+to run the same 30 specifications through NUnit. Unity's Test Framework is a
 separate package dependency; it is not downloaded by the headless C# runner.
 
 Coverage includes connectivity/no row wrapping, invalid-input immutability,
@@ -140,3 +140,14 @@ Next steps: execute Unity acceptance tests, capture actual gameplay, tune route
 difficulty, test save/resume on a device, and profile a player build before making
 performance claims. Development used AI assistance; review and understand the code
 and be ready to explain every design decision in an interview.
+
+## Delivery-aware hints
+
+Hint ranks legal groups by `min(group size, remaining quota for that color)`,
+then by group size (immediate score), then by the first cell in row-major order.
+It favors useful deliveries over already completed colors; when no goal color
+has a legal group it still offers the largest legal group. Terminal sessions
+return no hint. This is a deterministic one-move heuristic, not a solver or
+a guarantee of winning. It does not simulate refill or spend moves. Three
+additional shared specifications cover goal priority, surplus caps/tie breaks,
+non-mutating queries and terminal sessions. Unity hint animation remains untested.

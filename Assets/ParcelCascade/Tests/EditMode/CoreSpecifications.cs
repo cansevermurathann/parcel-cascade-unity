@@ -19,14 +19,17 @@ namespace ParcelCascade.Specifications
             Case("illegal and oversized replay logs are rejected", InvalidReplay),
             Case("level and board snapshots cannot mutate model state", Isolation),
             Case("dead board repair preserves inventory and moves", DeadBoard),
-            Case("largest-group hint does not consume a move", Hint),
+            Case("hint does not consume a move", Hint),
             Case("invalid level bounds and colors are rejected", InvalidRules),
             Case("200 seeded simulations retain invariants and terminate", SeededSimulation),
             Case("undo restores board, deliveries, moves and score", UndoRestoresState),
             Case("undo restores random state and replay journal", UndoRestoresRandom),
             Case("undo can reopen won and lost sessions", UndoTerminal),
             Case("empty and invalid moves cannot create undo state", UndoBoundaries),
-            Case("restored sessions support multiple undo steps", UndoAfterReplay)
+            Case("restored sessions support multiple undo steps", UndoAfterReplay),
+            Case("hint prefers outstanding deliveries over a larger completed color", GoalHint),
+            Case("hint caps useful delivery contribution and breaks ties deterministically", HintTies),
+            Case("terminal sessions offer no hint", TerminalHint)
         }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -120,6 +123,35 @@ namespace ParcelCascade.Specifications
             var game = new GameSession(Rules(), new int[9]);
             Equal(game.Hint().OrderBy(i => i).ToArray(), Enumerable.Range(0, 9).ToArray());
             Check(game.MovesLeft == 10, "hint spent a move");
+        }
+        private static void GoalHint()
+        {
+            var game = new GameSession(new LevelRules(3, 3, 10, 42, 0, 20),
+                new[] { 0, 0, 0, 0, 0, 0, 1, 1, 0 });
+            int[] board = game.CopyBoard();
+            Equal(game.Hint(), new[] { 6, 7 });
+            Equal(board, game.CopyBoard());
+            Check(game.Score == 0 && game.MovesLeft == 10 && !game.CanUndo && game.CopyHistory().Length == 0,
+                "hint changed session state");
+        }
+        private static void HintTies()
+        {
+            int[] board = { 0, 0, 0, 0, 0, 1, 1, 1, 1 };
+            var capped = new GameSession(new LevelRules(3, 3, 10, 42, 1, 4), board);
+            Check(capped.Cell(capped.Hint()[0]) == 1, "surplus parcels outweighed useful deliveries");
+            var sizeTie = new GameSession(new LevelRules(3, 3, 10, 42, 1, 1), board);
+            Check(sizeTie.Cell(sizeTie.Hint()[0]) == 0, "equal contribution did not prefer score");
+            var equal = new GameSession(new LevelRules(3, 3, 10, 42, 10, 10, 0),
+                new[] { 0, 0, 2, 2, 2, 2, 1, 1, 2 });
+            Equal(equal.Hint(), new[] { 0, 1 });
+            Equal(equal.Hint(), equal.Hint());
+        }
+        private static void TerminalHint()
+        {
+            var lost = new GameSession(new LevelRules(3, 3, 1, 42, 0, 100), new int[9]);
+            lost.Tap(0); Check(lost.Hint().Length == 0, "lost session offered hint");
+            var won = new GameSession(new LevelRules(3, 3, 1, 42, 1, 0), new int[9]);
+            won.Tap(0); Check(won.Hint().Length == 0, "won session offered hint");
         }
         private static void InvalidRules()
         {

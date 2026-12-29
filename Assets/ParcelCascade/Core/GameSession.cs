@@ -116,14 +116,23 @@ namespace ParcelCascade.Core
 
         public int[] Hint()
         {
+            if (Status != SessionStatus.Playing) return Array.Empty<int>();
             var seen = new bool[cells.Length];
             int[] best = Array.Empty<int>();
+            int bestContribution = -1;
             for (int i = 0; i < cells.Length; i++)
             {
                 if (seen[i]) continue;
                 int[] group = GroupAt(i);
                 foreach (int cell in group) seen[cell] = true;
-                if (group.Length >= 2 && group.Length > best.Length) best = group;
+                if (group.Length < 2) continue;
+                int contribution = Math.Min(group.Length, Remaining(cells[i]));
+                if (contribution > bestContribution ||
+                    (contribution == bestContribution && group.Length > best.Length))
+                {
+                    best = group;
+                    bestContribution = contribution;
+                }
             }
             return best;
         }
