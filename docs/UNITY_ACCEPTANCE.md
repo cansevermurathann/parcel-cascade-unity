@@ -19,7 +19,7 @@ workspace. Headless C# tests are separate and must not be reported as Play Mode 
 - [ ] A completed saved route opens its win/loss dialog after restart.
 - [ ] Malformed or old-config saves start a new session without data leakage.
 - [ ] An unwritable save location shows feedback without breaking gameplay.
-- [ ] Run all 31 EditMode specifications using Unity's Test Runner.
+- [ ] Run all 34 EditMode specifications using Unity's Test Runner.
 - [ ] Create a level catalog with changed dimensions/color counts; UI adapts.
 - [ ] Build Windows player, launch it, and repeat a route outside the Editor.
 - [ ] Capture a short actual gameplay clip and a screenshot; label tested platform.
