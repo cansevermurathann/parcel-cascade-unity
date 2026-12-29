@@ -137,7 +137,10 @@ namespace ParcelCascade.Unity
             if (busy || paused || game.Status != SessionStatus.Playing) yield break;
             busy = true;
             int[] hint = game.Hint();
-            message.text = "Try this group of " + hint.Length + ". Hints cost no moves.";
+            if (hint.Length == 0) { busy = false; yield break; }
+            var preview = game.Preview(hint[0]);
+            message.text = "Group " + preview.ParcelCount + ": +" + preview.ScoreGain + " points, " +
+                preview.UsefulDeliveries + " toward goal " + (char)('A' + preview.Color) + ". Free hint.";
             for (float t = 0; t < .65f; t += Time.unscaledDeltaTime)
             {
                 foreach (int i in hint) tiles[i].transform.localScale = Vector3.one * (1 + .07f * Mathf.Sin(t * 18));

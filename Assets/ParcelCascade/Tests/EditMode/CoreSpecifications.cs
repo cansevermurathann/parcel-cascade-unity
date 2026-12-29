@@ -29,7 +29,10 @@ namespace ParcelCascade.Specifications
             Case("restored sessions support multiple undo steps", UndoAfterReplay),
             Case("hint prefers outstanding deliveries over a larger completed color", GoalHint),
             Case("hint caps useful delivery contribution and breaks ties deterministically", HintTies),
-            Case("terminal sessions offer no hint", TerminalHint)
+            Case("terminal sessions offer no hint", TerminalHint),
+            Case("move preview caps useful deliveries and predicts immediate score", PreviewValues),
+            Case("invalid and terminal move previews are empty", PreviewBoundaries),
+            Case("100 seeds preserve state and random sequence after preview queries", PreviewIsolation)
         }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -152,6 +155,48 @@ namespace ParcelCascade.Specifications
             lost.Tap(0); Check(lost.Hint().Length == 0, "lost session offered hint");
             var won = new GameSession(new LevelRules(3, 3, 1, 42, 1, 0), new int[9]);
             won.Tap(0); Check(won.Hint().Length == 0, "won session offered hint");
+        }
+        private static void PreviewValues()
+        {
+            var game = new GameSession(new LevelRules(3, 3, 10, 42, 2, 0), new int[9]);
+            var p = game.Preview(4);
+            Check(p.IsLegal && p.Color == 0 && p.ParcelCount == 9 && p.ScoreGain == 810 && p.UsefulDeliveries == 2,
+                "preview calculation differs");
+            game.Tap(4); Check(game.Score == p.ScoreGain && game.Remaining(0) == 0, "executed move differs");
+            var surplus = new GameSession(new LevelRules(3, 3, 10, 42, 0, 10), new int[9]).Preview(0);
+            Check(surplus.IsLegal && surplus.UsefulDeliveries == 0 && surplus.ScoreGain == 810, "completed goal gained useful deliveries");
+        }
+        private static void PreviewBoundaries()
+        {
+            var game = new GameSession(Rules(), new[] { 0, 1, 1, 2, 2, 0, 0, 1, 2 });
+            foreach (int index in new[] { -1, 0, 9, int.MaxValue }) Empty(game.Preview(index));
+            foreach (bool win in new[] { false, true })
+            {
+                var terminal = new GameSession(new LevelRules(3, 3, 1, 42, win ? 1 : 0, win ? 0 : 100), new int[9]);
+                terminal.Tap(0); Empty(terminal.Preview(0));
+            }
+            void Empty(MovePreview p) => Check(!p.IsLegal && p.Color == -1 && p.ParcelCount == 0 &&
+                p.ScoreGain == 0 && p.UsefulDeliveries == 0, "invalid preview contains effects");
+        }
+        private static void PreviewIsolation()
+        {
+            for (int seed = 1; seed <= 100; seed++)
+            {
+                var rules = Rules(10, seed); var game = new GameSession(rules); var control = new GameSession(rules);
+                for (int move = 0; move < 5; move++)
+                {
+                    int[] board = game.CopyBoard(); int score = game.Score, moves = game.MovesLeft;
+                    for (int i = -1; i <= board.Length; i++) game.Preview(i);
+                    Equal(board, game.CopyBoard());
+                    Check(game.Score == score && game.MovesLeft == moves && game.CopyHistory().Length == move,
+                        "query mutated session");
+                    int tap = game.Hint()[0]; var p = game.Preview(tap); int remaining = game.Remaining(p.Color);
+                    game.Tap(tap); control.Tap(tap);
+                    Check(game.Score - score == p.ScoreGain && remaining - game.Remaining(p.Color) == p.UsefulDeliveries,
+                        "predicted effects differ");
+                    Equal(game.CopyBoard(), control.CopyBoard());
+                }
+            }
         }
         private static void InvalidRules()
         {
