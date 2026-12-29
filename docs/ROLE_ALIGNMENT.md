@@ -5,9 +5,9 @@ https://www.dreamgames.com/jobs/software-engineer-new-grad
 
 | Posting signal | Evidence in this personal project | Verification |
 | --- | --- | --- |
-| C# and object-oriented programming | Encapsulated GameSession/LevelRules; immutable rules and copied snapshots | Headless build + 18 rule specifications |
+| C# and object-oriented programming | Encapsulated GameSession/LevelRules; immutable rules and copied snapshots | Headless build + 27 shared specifications (18 rules + 9 persistence) |
 | Design, implement and test game features | Group detection, gravity, refill, quotas, moves, score, win/loss | Rules tested; Unity interaction pending |
-| Flexible code as the product evolves | Engine-free model, ScriptableObject catalog, UI separated from rules | Structure supplied; editor workflow pending |
+| Flexible code as the product evolves | Engine-free model, ScriptableObject catalog, UI separated from rules; injected save codec | Structure supplied; editor workflow pending |
 | User experience | Color + letter tiles, goals, hints, pause/retry, feedback, safe area | Implemented in source; Play Mode review pending |
 | Well-structured code/code review | Clear folders, architecture/tradeoffs, deterministic replay, CI | Reviewable source and automated checks |
 | Teamwork | Design handoff via level data and documented acceptance criteria | Solo personal project; not evidence of commercial team delivery |

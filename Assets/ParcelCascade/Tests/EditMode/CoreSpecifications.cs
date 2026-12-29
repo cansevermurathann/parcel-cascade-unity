@@ -27,7 +27,7 @@ namespace ParcelCascade.Specifications
             Case("undo can reopen won and lost sessions", UndoTerminal),
             Case("empty and invalid moves cannot create undo state", UndoBoundaries),
             Case("restored sessions support multiple undo steps", UndoAfterReplay)
-        };
+        }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
         private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
