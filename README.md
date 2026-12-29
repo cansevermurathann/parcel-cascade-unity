@@ -4,9 +4,9 @@ A Unity/C# delivery puzzle prototype: tap a connected group of two or more
 matching parcels, meet the delivery quotas, and finish before moves run out.
 Letters identify the colors, so the board does not rely on color alone.
 
-**Status:** source prototype. The engine-free C# rules compile and pass 18
+**Status:** source prototype. The engine-free C# rules compile and pass 27
 automated specifications, including 200 seeded simulations. Unity Editor import,
-Play Mode, save persistence and a Windows build still require an actual Unity
+Play Mode, Unity save integration and a Windows build still require an actual Unity
 run. A green headless CI job does **not** certify the Unity presentation layer.
 
 ## Open and play
@@ -32,7 +32,8 @@ Portrait is the intended layout; landscape/device behavior has not been profiled
 | `Core/GameSession.cs` | Flood fill, moves, collection, score, gravity/refill, dead-board repair, terminal states, replay |
 | `Runtime/ParcelGame.cs` | uGUI presentation, input gating during animation, safe-area scaling, hint/pause/outcome screens |
 | `Runtime/LevelCatalog.cs` | ScriptableObject level data and validated rules |
-| `Runtime/SessionSave.cs` | Versioned local command journal and validated deterministic restore |
+| `Core/CheckpointStore.cs` | Versioned command journal, rule validation, bounded UTF-8 reads and staged file replacement |
+| `Runtime/SessionSave.cs` | Thin JsonUtility/persistentDataPath adapter for the shared save store |
 | `Editor/ProjectTools.cs` | Scene shortcut, editable level catalog and Windows development build menu |
 
 The core has no Unity references. A specified xorshift32 generator makes seed +
@@ -75,14 +76,18 @@ python3 tools/validate_project.py
 
 On Windows use `python` in place of `python3`. No NuGet test framework is needed
 for the headless runner. In Unity, open **Window > General > Test Runner > EditMode**
-to run the same 18 specifications through NUnit. Unity's Test Framework is a
+to run the same 27 specifications through NUnit. Unity's Test Framework is a
 separate package dependency; it is not downloaded by the headless C# runner.
 
 Coverage includes connectivity/no row wrapping, invalid-input immutability,
 gravity, scoring/collection, final-move win, terminal loss, replay, malformed logs,
 copy isolation, dead-board repair, hints, invalid rules, undo/replay/terminal-state
 restoration and 200 seeded simulations. Undo/refill identity is also exercised
-across 200 seeds.
+across 200 seeds. Nine persistence specifications cover replay restoration, undo
+history, schema/rule mismatches, damaged journals, copy isolation, actual file
+replacement, failed writes, staging cleanup, the exact 64 KiB read limit and
+malformed UTF-8. The filesystem tests use temporary directories and a test-only
+text codec: they do not execute Unity JsonUtility or persistentDataPath.
 CI runs the headless specifications and asset-metadata checks on Linux and Windows.
 
 ## Build and verification boundary
@@ -94,9 +99,33 @@ credentials belong in this repository.
 
 Before presenting the game as a verified playable build, complete
 [`docs/UNITY_ACCEPTANCE.md`](docs/UNITY_ACCEPTANCE.md). Unity execution is currently
-pending. Local save uses a temporary file and replacement on supported file systems;
+pending. The shared save store is tested using real temporary files; the Unity
+JSON adapter and persistentDataPath still need Editor/player checks. Local save
+uses a unique staging file and replacement on supported file systems;
 unsupported storage errors keep the game playable and show a warning. WebGL saving
 is not a verified target. Saves are local convenience data, not tamper-proof scores.
+
+## Save reliability and compatibility
+
+The version-1 JSON field names are unchanged. A checkpoint contains the level
+index, complete rule signature and accepted tap journal, never a trusted score.
+Loading compares dimensions, move limit, seed and every delivery quota with the
+current catalog, then replays legal commands to reconstruct state and undo.
+Malformed/incompatible saves return no session; the UI can start a fresh route.
+
+`ICheckpointCodec` separates Unity serialization from the engine-free persistence
+policy. Reading allocates at most 65,537 bytes and rejects files over 64 KiB or
+invalid UTF-8 before calling the codec. It does not rely on a file-size check
+followed by an unbounded read. Writing checks encoded size before touching disk,
+flushes a uniquely named staging file in the same directory, and replaces the
+previous file only after serialization and writing succeed. Expected storage
+errors return failure and cleanup attempts remove the staging file. There is no
+fallback that deletes the old save before promotion.
+
+This is a single-process local convenience store. It does not promise concurrent
+writer ordering, directory durability after power loss, cloud synchronization or
+tamper resistance. File replacement support and Unity JSON compatibility must be
+checked on each actual target platform. See [save design notes](docs/SAVE_DESIGN.md).
 
 ## Portfolio intent
 

@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../../Assets/ParcelCascade/Core/*.cs" />
     <Compile Include="../../Assets/ParcelCascade/Tests/EditMode/CoreSpecifications.cs" />
+    <Compile Include="../../Assets/ParcelCascade/Tests/EditMode/PersistenceSpecifications.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 </Project>
