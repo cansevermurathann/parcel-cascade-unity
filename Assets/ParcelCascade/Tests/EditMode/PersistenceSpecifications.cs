@@ -19,7 +19,8 @@ namespace ParcelCascade.Specifications
             Case("failed serialization preserves previous save and leaves no staging files", FailedWrite),
             Case("file reads reject oversized data and malformed UTF-8 before decoding", ReadBounds),
             Case("missing and malformed saves return empty load results", InvalidFiles),
-            Case("failed promotion cleans its unique staging file", FailedPromotion)
+            Case("failed promotion cleans its unique staging file", FailedPromotion),
+            Case("file saves restore fresh, won and lost sessions with correct undo", LifecycleFiles)
         };
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
         private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
@@ -94,6 +95,26 @@ namespace ParcelCascade.Specifications
             Check(Directory.GetFiles(Path.GetDirectoryName(path)).Length == 1, "staging file leaked");
             Check(!store.TryLoad(1, _ => Rules(), out level, out restored) && level == 0 && restored == null, "invalid level accepted");
             Check(!store.TryLoad(2, _ => Rules(43), out level, out restored), "stale seed accepted");
+        });
+        private static void LifecycleFiles() => InFolder((path, codec, store) =>
+        {
+            var fresh = new GameSession(Rules());
+            Check(store.TrySave(0, fresh), "fresh write failed");
+            Check(store.TryLoad(1, _ => Rules(), out _, out var loaded), "fresh load failed");
+            Equal(fresh, loaded); Check(!loaded.CanUndo, "fresh save gained undo history");
+            foreach (bool shouldWin in new[] { false, true })
+            {
+                var rules = shouldWin ? new LevelRules(3, 3, 200, 42, 1, 1) : new LevelRules(3, 3, 1, 42, 100, 100);
+                var game = new GameSession(rules);
+                while (game.Status == SessionStatus.Playing) game.Tap(game.Hint()[0]);
+                Check(game.Status == (shouldWin ? SessionStatus.Won : SessionStatus.Lost), "fixture did not reach expected outcome");
+                Check(store.TrySave(0, game), "terminal write failed");
+                Check(store.TryLoad(1, _ => rules, out _, out loaded), "terminal load failed");
+                Equal(game, loaded);
+                Check(!loaded.Tap(loaded.CopyHistory()[0]).Accepted, "restored terminal session accepted input");
+                Check(game.TryUndo() && loaded.TryUndo(), "restored terminal undo missing");
+                Equal(game, loaded); Check(loaded.Status == SessionStatus.Playing, "undo did not reopen session");
+            }
         });
         private static void FailedWrite() => InFolder((path, codec, store) =>
         {
