@@ -169,3 +169,25 @@ predict refill, future groups, or the chance of winning.
 Three specifications check exact effects, invalid/terminal boundaries and 100
 seeds with repeated queries followed by comparison against an unqueried control.
 The same score helper is used by preview and move execution.
+
+## Inspect a save without Unity
+
+Use the read-only .NET diagnostic to reproduce a report from a version-1 JSON
+command journal (no external packages needed):
+
+```sh
+dotnet run --project Tests/Headless/ParcelCascade.Headless.csproj --configuration Release -- --inspect-save Tests/Headless/example-save.json
+```
+
+It prints JSON with the reconstructed board (row zero first), score, moves,
+status and undo availability. Exit codes: 0 = replay succeeded, 1 = unreadable,
+invalid or unreplayable checkpoint, 2 = incorrect command usage. The inspector
+uses the shared 64 KiB/strict UTF-8 loader and does not rewrite the input file.
+
+Rules come from the supplied checkpoint: success proves self-consistency, not
+compatibility with the game's current level catalog. Do not treat saved metadata
+or the diagnostic as trusted scores. System.Text.Json is restricted to the .NET
+tool project; Unity continues using JsonUtility. The automated inspector scenarios
+cover actual JSON roundtrip, read-only behavior, invalid versions/commands/rules,
+malformed/oversized data, UTF-8 failures and exit codes. These run in addition to
+the 34 shared specifications and do not certify Unity JSON serialization or play.
