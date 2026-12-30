@@ -4,7 +4,7 @@ A Unity/C# delivery puzzle prototype: tap a connected group of two or more
 matching parcels, meet the delivery quotas, and finish before moves run out.
 Letters identify the colors, so the board does not rely on color alone.
 
-**Status:** source prototype. The engine-free C# rules compile and pass 34
+**Status:** source prototype. The engine-free C# rules compile and pass 35
 automated specifications, including 200 seeded simulations. Unity Editor import,
 Play Mode, Unity save integration and a Windows build still require an actual Unity
 run. A green headless CI job does **not** certify the Unity presentation layer.
@@ -76,7 +76,7 @@ python3 tools/validate_project.py
 
 On Windows use `python` in place of `python3`. No NuGet test framework is needed
 for the headless runner. In Unity, open **Window > General > Test Runner > EditMode**
-to run the same 34 specifications through NUnit. Unity's Test Framework is a
+to run the same 35 specifications through NUnit. Unity's Test Framework is a
 separate package dependency; it is not downloaded by the headless C# runner.
 
 Coverage includes connectivity/no row wrapping, invalid-input immutability,
@@ -190,4 +190,12 @@ or the diagnostic as trusted scores. System.Text.Json is restricted to the .NET
 tool project; Unity continues using JsonUtility. The automated inspector scenarios
 cover actual JSON roundtrip, read-only behavior, invalid versions/commands/rules,
 malformed/oversized data, UTF-8 failures and exit codes. These run in addition to
-the 34 shared specifications and do not certify Unity JSON serialization or play.
+the 35 shared specifications and do not certify Unity JSON serialization or play.
+
+Accepted moves now attempt a save synchronously before the clear animation
+yields its first frame. The animation receives that save result and retains the
+existing failure warning. This removes the animation-delay window before the
+save attempt; it does not promise survival of interrupted writes or power loss.
+A maximum-size 12x12/five-color/200-move regression captures and restores every
+accepted state, then undoes the full restored history. Unity lifecycle timing
+and target filesystem behavior still require actual player testing.

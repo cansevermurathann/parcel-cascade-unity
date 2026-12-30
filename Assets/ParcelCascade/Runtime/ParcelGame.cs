@@ -105,10 +105,12 @@ namespace ParcelCascade.Unity
             if (busy || paused || game.Status != SessionStatus.Playing) return;
             var result = game.Tap(index);
             if (!result.Accepted) { message.text = "Find at least two neighboring parcels with the same letter."; return; }
-            StartCoroutine(AnimateMove(result));
+            // Persist accepted model state before the first animation frame can yield.
+            bool saved = SessionSave.Write(level, game);
+            StartCoroutine(AnimateMove(result, saved));
         }
 
-        private IEnumerator AnimateMove(MoveResult result)
+        private IEnumerator AnimateMove(MoveResult result, bool saved)
         {
             busy = true;
             for (float t = 0; t < .16f; t += Time.unscaledDeltaTime)
@@ -118,7 +120,6 @@ namespace ParcelCascade.Unity
             }
             foreach (var tile in tiles) tile.transform.localScale = Vector3.one;
             Refresh(result.Shuffled ? "No pairs left: board reshuffled, no move charged." : "Delivered " + result.Cleared.Length + " parcels. Nice route!");
-            bool saved = SessionSave.Write(level, game);
             if (!saved) message.text += " Save unavailable; this session remains playable.";
             busy = false;
             ShowOutcome();

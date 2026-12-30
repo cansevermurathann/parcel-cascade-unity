@@ -32,7 +32,8 @@ namespace ParcelCascade.Specifications
             Case("terminal sessions offer no hint", TerminalHint),
             Case("move preview caps useful deliveries and predicts immediate score", PreviewValues),
             Case("invalid and terminal move previews are empty", PreviewBoundaries),
-            Case("100 seeds preserve state and random sequence after preview queries", PreviewIsolation)
+            Case("100 seeds preserve state and random sequence after preview queries", PreviewIsolation),
+            Case("maximum-size route snapshots restore before presentation and retain 200 undo steps", MaximumRouteCheckpoint)
         }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -197,6 +198,28 @@ namespace ParcelCascade.Specifications
                     Equal(game.CopyBoard(), control.CopyBoard());
                 }
             }
+        }
+        private static void MaximumRouteCheckpoint()
+        {
+            var rules = new LevelRules(12, 12, 200, 2026, 1000, 1000, 1000, 1000, 1000);
+            var game = new GameSession(rules);
+            var initial = game.CopyBoard();
+            while (game.Status == SessionStatus.Playing)
+            {
+                Check(game.Tap(game.Hint()[0]).Accepted, "route has no legal move");
+                // Capture immediately after acceptance: no presentation callback is needed.
+                var resumed = ReplayCheckpoint.Capture(0, game).Restore(rules);
+                Equal(game.CopyBoard(), resumed.CopyBoard());
+                Equal(game.CopyHistory(), resumed.CopyHistory());
+                Check(game.Score == resumed.Score && game.MovesLeft == resumed.MovesLeft && game.Status == resumed.Status,
+                    "checkpoint lost accepted state");
+                for (int c = 0; c < 5; c++) Check(game.Collected(c) == resumed.Collected(c), "delivery count differs");
+            }
+            Check(game.CopyHistory().Length == 200, "fixture did not exercise maximum journal");
+            var restored = ReplayCheckpoint.Capture(0, game).Restore(rules);
+            for (int i = 0; i < 200; i++) Check(restored.TryUndo(), "restored undo stack truncated");
+            Equal(initial, restored.CopyBoard());
+            Check(!restored.CanUndo && restored.Score == 0 && restored.MovesLeft == 200, "initial state not restored");
         }
         private static void InvalidRules()
         {
