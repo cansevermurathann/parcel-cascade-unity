@@ -35,7 +35,8 @@ namespace ParcelCascade.Specifications
             Case("100 seeds preserve state and random sequence after preview queries", PreviewIsolation),
             Case("maximum-size route snapshots restore before presentation and retain 200 undo steps", MaximumRouteCheckpoint),
             Case("replay errors identify the first invalid command after a valid prefix", ReplayErrorLocation),
-            Case("replay errors distinguish terminal input and null rules", ReplayTerminalError)
+            Case("replay errors distinguish terminal input and null rules", ReplayTerminalError),
+            Case("1200 rectangular boards agree with independent union-find connectivity", ConnectivityOracle)
         }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -256,6 +257,45 @@ namespace ParcelCascade.Specifications
                 Equal(before, journal); return;
             }
             throw new Exception("expected indexed replay failure");
+        }
+        private static void ConnectivityOracle()
+        {
+            for (int width = 3; width <= 12; width++)
+            for (int height = 3; height <= 12; height++)
+            for (int colors = 2; colors <= 5; colors++)
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var random = new Random(seed * 10000 + width * 100 + height * 10 + colors);
+                int[] input = Enumerable.Range(0, width * height).Select(_ => random.Next(colors)).ToArray();
+                var rules = new LevelRules(width, height, 10, seed, Enumerable.Repeat(1000, colors).ToArray());
+                var game = new GameSession(rules, input);
+                int[] board = game.CopyBoard(); // Constructor may repair a board without legal pairs.
+                int[] parents = Enumerable.Range(0, board.Length).ToArray();
+                int Root(int i) { while (parents[i] != i) i = parents[i]; return i; }
+                void Join(int a, int b) { if (board[a] == board[b]) parents[Root(b)] = Root(a); }
+                // Independent oracle: merge only right/up edges, no flood-fill queue.
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    int i = y * width + x;
+                    if (x + 1 < width) Join(i, y * width + x + 1);
+                    if (y + 1 < height) Join(i, (y + 1) * width + x);
+                }
+                int[] best = new int[0];
+                for (int i = 0; i < board.Length; i++)
+                {
+                    int root = Root(i);
+                    int[] expected = Enumerable.Range(0, board.Length).Where(j => Root(j) == root).ToArray();
+                    int[] actual = game.GroupAt(i).OrderBy(j => j).ToArray();
+                    Check(expected.SequenceEqual(actual), "connectivity differs: " + width + "x" + height +
+                        ", colors " + colors + ", seed " + seed + ", cell " + i);
+                    if (expected.Length >= 2 && expected.Length > best.Length) best = expected;
+                }
+                Equal(best, game.Hint().OrderBy(i => i).ToArray());
+                Equal(board, game.CopyBoard());
+                Check(game.Score == 0 && game.MovesLeft == 10 && !game.CanUndo && game.CopyHistory().Length == 0,
+                    "connectivity query mutated state");
+            }
         }
         private static void InvalidRules()
         {
