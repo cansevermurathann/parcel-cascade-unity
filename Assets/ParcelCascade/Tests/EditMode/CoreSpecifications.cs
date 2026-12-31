@@ -33,7 +33,9 @@ namespace ParcelCascade.Specifications
             Case("move preview caps useful deliveries and predicts immediate score", PreviewValues),
             Case("invalid and terminal move previews are empty", PreviewBoundaries),
             Case("100 seeds preserve state and random sequence after preview queries", PreviewIsolation),
-            Case("maximum-size route snapshots restore before presentation and retain 200 undo steps", MaximumRouteCheckpoint)
+            Case("maximum-size route snapshots restore before presentation and retain 200 undo steps", MaximumRouteCheckpoint),
+            Case("replay errors identify the first invalid command after a valid prefix", ReplayErrorLocation),
+            Case("replay errors distinguish terminal input and null rules", ReplayTerminalError)
         }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -220,6 +222,40 @@ namespace ParcelCascade.Specifications
             for (int i = 0; i < 200; i++) Check(restored.TryUndo(), "restored undo stack truncated");
             Equal(initial, restored.CopyBoard());
             Check(!restored.CanUndo && restored.Score == 0 && restored.MovesLeft == 200, "initial state not restored");
+        }
+        private static void ReplayErrorLocation()
+        {
+            var rules = Rules(); var game = new GameSession(rules);
+            int first = game.Hint()[0]; game.Tap(first);
+            foreach (int cell in new[] { -1, 9, int.MaxValue })
+                Error(rules, new[] { first, cell, 0 }, 1, cell, ReplayFailureReason.OutOfBounds);
+            int singleton = -1;
+            for (int i = 0; i < 9; i++) if (game.GroupAt(i).Length == 1) { singleton = i; break; }
+            Check(singleton >= 0, "fixture has no singleton");
+            Error(rules, new[] { first, singleton }, 1, singleton, ReplayFailureReason.Singleton);
+            Check(game.CopyHistory().Length == 1, "diagnostic changed source session");
+        }
+        private static void ReplayTerminalError()
+        {
+            Throws(() => GameSession.Replay(null, new int[0]));
+            var rules = new LevelRules(3, 3, 20, 42, 1, 1);
+            var game = new GameSession(rules);
+            while (game.Status == SessionStatus.Playing) game.Tap(game.Hint()[0]);
+            int[] prefix = game.CopyHistory();
+            Check(prefix.Length < rules.MoveLimit, "fixture did not finish early");
+            Error(rules, prefix.Concat(new[] { 0 }).ToArray(), prefix.Length, 0, ReplayFailureReason.SessionFinished);
+        }
+        private static void Error(LevelRules rules, int[] journal, int command, int cell, ReplayFailureReason reason)
+        {
+            int[] before = (int[])journal.Clone();
+            try { GameSession.Replay(rules, journal); }
+            catch (ReplayMoveException failure)
+            {
+                Check(failure.CommandIndex == command && failure.CellIndex == cell && failure.Reason == reason,
+                    "wrong replay error details");
+                Equal(before, journal); return;
+            }
+            throw new Exception("expected indexed replay failure");
         }
         private static void InvalidRules()
         {

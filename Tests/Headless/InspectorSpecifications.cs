@@ -38,6 +38,11 @@ public static class InspectorSpecifications
                 Check(SaveInspector.Run(new[] { "--inspect-save", path }, output, error) == 1 && output.ToString().Length == 0,
                     "malformed checkpoint accepted");
             }
+            File.WriteAllText(path, text.Replace("\"taps\":[", "\"taps\":[-1,"));
+            error = new StringWriter(); output = new StringWriter();
+            Check(SaveInspector.Run(new[] { "--inspect-save", path }, output, error) == 1 &&
+                error.ToString().Contains("command 0 (zero-based), cell -1: OutOfBounds") && output.ToString().Length == 0,
+                "CLI did not report failing replay command");
             File.WriteAllBytes(path, new byte[] { 0xc3, 0x28 });
             Check(SaveInspector.Run(new[] { "--inspect-save", path }, output, error) == 1, "bad UTF-8 accepted");
             File.Delete(path);
