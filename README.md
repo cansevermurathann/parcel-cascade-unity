@@ -4,7 +4,7 @@ A Unity/C# delivery puzzle prototype: tap a connected group of two or more
 matching parcels, meet the delivery quotas, and finish before moves run out.
 Letters identify the colors, so the board does not rely on color alone.
 
-**Status:** source prototype. The engine-free C# rules compile and pass 37
+**Status:** source prototype. The engine-free C# rules compile and pass 38
 automated specifications, including 200 seeded simulations. Unity Editor import,
 Play Mode, Unity save integration and a Windows build still require an actual Unity
 run. A green headless CI job does **not** certify the Unity presentation layer.
@@ -76,7 +76,7 @@ python3 tools/validate_project.py
 
 On Windows use `python` in place of `python3`. No NuGet test framework is needed
 for the headless runner. In Unity, open **Window > General > Test Runner > EditMode**
-to run the same 37 specifications through NUnit. Unity's Test Framework is a
+to run the same 38 specifications through NUnit. Unity's Test Framework is a
 separate package dependency; it is not downloaded by the headless C# runner.
 
 Coverage includes connectivity/no row wrapping, invalid-input immutability,
@@ -190,7 +190,7 @@ or the diagnostic as trusted scores. System.Text.Json is restricted to the .NET
 tool project; Unity continues using JsonUtility. The automated inspector scenarios
 cover actual JSON roundtrip, read-only behavior, invalid versions/commands/rules,
 malformed/oversized data, UTF-8 failures and exit codes. These run in addition to
-the 37 shared specifications and do not certify Unity JSON serialization or play.
+the 38 shared specifications and do not certify Unity JSON serialization or play.
 
 Accepted moves now attempt a save synchronously before the clear animation
 yields its first frame. The animation receives that save result and retains the
@@ -208,3 +208,20 @@ details to stderr when a syntactically valid checkpoint has an illegal command;
 exit code remains 1 and stdout stays empty. Malformed files/metadata still return
 a generic failure. Unity's save loader continues to reject failures silently so
 the existing new-route fallback behavior is preserved.
+
+## Independent connectivity oracle
+
+A shared regression specification checks 1,200 generated boards: every width and
+height from 3 through 12, every supported color count (2..5), and three seeds.
+It compares every cell's flood-fill group against independently built union-find
+components using right/up edges, checks the deterministic largest-group hint
+when quotas are equal, and verifies query immutability. Diagnostics include
+dimensions, color count, seed and cell for reproduction. Constructor dead-board
+repair is allowed before the comparison; this test validates the resulting board,
+not the repair algorithm. This is additional model coverage, not Unity gameplay
+or exhaustive coverage of all possible board arrangements.
+
+Local mutation checks on 2026-12-31 confirmed this oracle rejects intentional
+row-wrapping and diagonal-adjacency defects. Both temporary mutations were
+removed and the full suite rerun successfully; CI runs the normal regression,
+not the mutation experiment.
