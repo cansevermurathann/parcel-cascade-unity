@@ -17,7 +17,11 @@ namespace ParcelCascade.Diagnostics
                 var codec = new JsonCheckpointCodec();
                 var store = new CheckpointStore(args[1], codec);
                 if (!store.TryLoad(int.MaxValue, _ => codec.SavedRules(), out int level, out var game))
-                { error.WriteLine("Checkpoint could not be read or replayed."); return 1; }
+                { var failure = codec.ReplayFailure();
+                    error.WriteLine(failure == null ? "Checkpoint could not be read or replayed." :
+                        "Replay failed at command " + failure.CommandIndex + " (zero-based), cell " +
+                        failure.CellIndex + ": " + failure.Reason + ".");
+                    return 1; }
                 output.WriteLine(JsonSerializer.Serialize(new {
                     diagnostic = "self-consistent replay; not catalog or Unity validation",
                     level, status = game.Status.ToString(), score = game.Score, movesLeft = game.MovesLeft,
@@ -40,6 +44,14 @@ namespace ParcelCascade.Diagnostics
             {
                 try { decoded = JsonSerializer.Deserialize<ReplayCheckpoint>(text, Options); return decoded; }
                 catch (JsonException e) { throw new FormatException("Invalid checkpoint JSON.", e); }
+            }
+            public ReplayMoveException ReplayFailure()
+            {
+                if (decoded == null || decoded.level < 0 || decoded.level == int.MaxValue) return null;
+                try { decoded.Restore(SavedRules()); }
+                catch (ReplayMoveException failure) { return failure; }
+                catch (ArgumentException) { }
+                return null;
             }
             public LevelRules SavedRules() => new LevelRules(decoded.width, decoded.height,
                 decoded.moves, decoded.seed, decoded.targets);

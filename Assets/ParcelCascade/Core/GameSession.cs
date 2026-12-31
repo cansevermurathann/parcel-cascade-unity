@@ -44,6 +44,18 @@ namespace ParcelCascade.Core
         { Accepted = accepted; Color = color; Cleared = cleared; Shuffled = shuffled; }
     }
 
+    public enum ReplayFailureReason { OutOfBounds, Singleton, SessionFinished }
+
+    public sealed class ReplayMoveException : ArgumentException
+    {
+        public int CommandIndex { get; }
+        public int CellIndex { get; }
+        public ReplayFailureReason Reason { get; }
+        public ReplayMoveException(int commandIndex, int cellIndex, ReplayFailureReason reason)
+            : base("Replay contains an illegal move at command " + commandIndex + ".", "taps")
+        { CommandIndex = commandIndex; CellIndex = cellIndex; Reason = reason; }
+    }
+
     public sealed class MovePreview
     {
         public bool IsLegal { get; }
@@ -252,10 +264,19 @@ namespace ParcelCascade.Core
 
         public static GameSession Replay(LevelRules rules, int[] taps)
         {
+            if (rules == null) throw new ArgumentNullException(nameof(rules));
             if (taps == null || taps.Length > rules.MoveLimit) throw new ArgumentException("Invalid move history.");
             var session = new GameSession(rules);
-            foreach (int tap in taps)
-                if (!session.Tap(tap).Accepted) throw new ArgumentException("Replay contains an illegal move.");
+            for (int command = 0; command < taps.Length; command++)
+            {
+                int tap = taps[command];
+                if (session.Status != SessionStatus.Playing)
+                    throw new ReplayMoveException(command, tap, ReplayFailureReason.SessionFinished);
+                if (tap < 0 || tap >= session.cells.Length)
+                    throw new ReplayMoveException(command, tap, ReplayFailureReason.OutOfBounds);
+                if (!session.Tap(tap).Accepted)
+                    throw new ReplayMoveException(command, tap, ReplayFailureReason.Singleton);
+            }
             return session;
         }
     }
