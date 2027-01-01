@@ -19,7 +19,7 @@ workspace. Headless C# tests are separate and must not be reported as Play Mode 
 - [ ] A completed saved route opens its win/loss dialog after restart.
 - [ ] Malformed or old-config saves start a new session without data leakage.
 - [ ] An unwritable save location shows feedback without breaking gameplay.
-- [ ] Run all 38 EditMode specifications using Unity's Test Runner.
+- [ ] Run all 40 EditMode specifications using Unity's Test Runner.
 - [ ] Create a level catalog with changed dimensions/color counts; UI adapts.
 - [ ] Build Windows player, launch it, and repeat a route outside the Editor.
 - [ ] Capture a short actual gameplay clip and a screenshot; label tested platform.
@@ -33,7 +33,7 @@ production deployment are outside the current verified scope.
 The shared checkpoint/store code now runs ten persistence specifications in the
 .NET headless runner, with real temporary-directory reads and replacements. The
 codec used by those tests is test-only text, not Unity JSON. The shared total is
-38 specifications. This evidence does not check any Unity acceptance box above.
+40 specifications. This evidence does not check any Unity acceptance box above.
 
 When Editor access becomes available, specifically check an existing version-1
 JSON save, a missing `version`, truncated JSON, save/reopen after undo, and an
@@ -42,3 +42,5 @@ unwritable persistentDataPath. Record Editor version, OS and player backend.
 - [ ] Hint feedback shows predicted score and useful deliveries without clipping; compare it with the subsequent move.
 
 - [ ] Accept a move, interrupt during its animation, reopen and verify the accepted state was saved; repeat on a real player target.
+
+- [ ] Hint completion/last-move messages match the actual outcome and fit on small portrait screens.

@@ -63,8 +63,11 @@ namespace ParcelCascade.Core
         public int ParcelCount { get; }
         public int ScoreGain { get; }
         public int UsefulDeliveries { get; }
-        internal MovePreview(bool legal, int color, int count, int score, int deliveries)
-        { IsLegal = legal; Color = color; ParcelCount = count; ScoreGain = score; UsefulDeliveries = deliveries; }
+        public int MovesLeftAfter { get; }
+        public SessionStatus StatusAfter { get; }
+        internal MovePreview(bool legal, int color, int count, int score, int deliveries, int movesLeft, SessionStatus status)
+        { IsLegal = legal; Color = color; ParcelCount = count; ScoreGain = score; UsefulDeliveries = deliveries;
+            MovesLeftAfter = movesLeft; StatusAfter = status; }
     }
 
     // Engine-free model. Row zero is the bottom. UI animation never owns rules.
@@ -164,10 +167,15 @@ namespace ParcelCascade.Core
         public MovePreview Preview(int index)
         {
             int[] group = Status == SessionStatus.Playing ? GroupAt(index) : Array.Empty<int>();
-            if (group.Length < 2) return new MovePreview(false, -1, 0, 0, 0);
+            if (group.Length < 2) return new MovePreview(false, -1, 0, 0, 0, MovesLeft, Status);
             int color = cells[index];
+            bool complete = true;
+            for (int c = 0; c < Rules.ColorCount; c++)
+                if (Remaining(c) > (c == color ? group.Length : 0)) complete = false;
+            int movesAfter = MovesLeft - 1;
+            var statusAfter = complete ? SessionStatus.Won : movesAfter == 0 ? SessionStatus.Lost : SessionStatus.Playing;
             return new MovePreview(true, color, group.Length, GroupScore(group.Length),
-                Math.Min(group.Length, Remaining(color)));
+                Math.Min(group.Length, Remaining(color)), movesAfter, statusAfter);
         }
 
         private static int GroupScore(int count) => count * count * 10;
