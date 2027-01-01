@@ -234,3 +234,19 @@ last-move failure and continuing play. These are exact immediate outcomes under
 the current clear/quota rules, not predictions about future random refills or
 long-term solvability. Edge cases and 100 seeded sequences compare predictions
 with the executed move. Unity text layout and interaction remain pending.
+
+## Run Unity EditMode acceptance with evidence
+
+With a supported, activated Editor installed, run:
+
+```sh
+python tools/run_unity_tests.py --editor "/absolute/path/to/Unity"
+```
+
+The command records fresh XML/logs/report under ignored `Logs/UnityAcceptance`.
+It rejects missing or incomplete results even if the Editor exits successfully.
+See [Unity acceptance](docs/UNITY_ACCEPTANCE.md) for paths, timeout options, exit
+codes and evidence scope. Python protocol tests run with
+`python -m unittest discover -s tools/tests -v`; CI runs those seven tests on
+Linux/Windows using simulated Editor responses. Those tests are separate from
+the 40 C# specifications and do not execute Unity.

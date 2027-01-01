@@ -44,3 +44,35 @@ unwritable persistentDataPath. Record Editor version, OS and player backend.
 - [ ] Accept a move, interrupt during its animation, reopen and verify the accepted state was saved; repeat on a real player target.
 
 - [ ] Hint completion/last-move messages match the actual outcome and fit on small portrait screens.
+
+## Reproducible EditMode evidence command
+
+On a machine with a supported, activated Unity Editor, close the project in the
+Editor first, then run from the repository root (Python 3 required):
+
+```sh
+python tools/run_unity_tests.py --editor "/absolute/path/to/Unity"
+```
+
+On Windows use the full path to `Unity.exe`; on macOS use the executable inside
+`Unity.app/Contents/MacOS/Unity`, not the app directory. The runner uses
+`-batchmode -nographics -runTests -testPlatform EditMode -testResults -logFile`.
+It deliberately omits `-quit`, which can interrupt test execution.
+
+Each run gets a new directory under ignored `Logs/UnityAcceptance`, containing
+Editor/launcher logs, NUnit XML (if produced), and `report.json`. Exit 0 requires
+a successful process and nonempty, fully passing XML with consistent case counts.
+A process error, timeout, missing/malformed XML, failed/skipped tests or mismatched
+counts returns exit 1. Invalid invocation/preconditions return exit 2. Use
+`--timeout 1200` if first import needs more than the default 600 seconds.
+
+Do not publish raw logs without reviewing local paths and other private details.
+The report scope is EditMode only: it does not certify Play Mode, a player build,
+UI layout or actual platform save/restart. Record the actual Editor version; the
+runner reports it when present in XML and otherwise leaves it unknown.
+
+The seven Python runner tests use simulated process/XML responses, not Unity.
+They verify the reporting protocol, including rejecting stale previous results.
+The current workspace still has no Unity Editor, so no checkbox above was closed
+by adding or testing this runner. Primary command reference:
+https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/reference-command-line.html

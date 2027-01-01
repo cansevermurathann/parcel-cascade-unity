@@ -27,3 +27,5 @@ jobs:
         run: dotnet run --project Tests/Headless/ParcelCascade.Headless.csproj --configuration Release
       - name: Validate Unity metadata and scene wiring
         run: python tools/validate_project.py
+      - name: Test Unity acceptance runner protocol (no Editor execution)
+        run: python -m unittest discover -s tools/tests -v
