@@ -141,7 +141,10 @@ namespace ParcelCascade.Unity
             if (hint.Length == 0) { busy = false; yield break; }
             var preview = game.Preview(hint[0]);
             message.text = "Group " + preview.ParcelCount + ": +" + preview.ScoreGain + " points, " +
-                preview.UsefulDeliveries + " toward goal " + (char)('A' + preview.Color) + ". Free hint.";
+                preview.UsefulDeliveries + " toward goal " + (char)('A' + preview.Color) + ".";
+            if (preview.StatusAfter == SessionStatus.Won) message.text += " Completes this route!";
+            else if (preview.StatusAfter == SessionStatus.Lost) message.text += " Last move: goals remain.";
+            else message.text += " " + preview.MovesLeftAfter + " moves after this.";
             for (float t = 0; t < .65f; t += Time.unscaledDeltaTime)
             {
                 foreach (int i in hint) tiles[i].transform.localScale = Vector3.one * (1 + .07f * Mathf.Sin(t * 18));

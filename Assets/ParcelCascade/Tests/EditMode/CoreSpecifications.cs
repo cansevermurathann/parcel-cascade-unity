@@ -36,7 +36,9 @@ namespace ParcelCascade.Specifications
             Case("maximum-size route snapshots restore before presentation and retain 200 undo steps", MaximumRouteCheckpoint),
             Case("replay errors identify the first invalid command after a valid prefix", ReplayErrorLocation),
             Case("replay errors distinguish terminal input and null rules", ReplayTerminalError),
-            Case("1200 rectangular boards agree with independent union-find connectivity", ConnectivityOracle)
+            Case("1200 rectangular boards agree with independent union-find connectivity", ConnectivityOracle),
+            Case("preview distinguishes last-move wins, losses and continuing routes", PreviewOutcomeEdges),
+            Case("invalid and terminal previews preserve current outcome and move budget", PreviewOutcomeNoOp)
         }.Concat(PersistenceSpecifications.Cases).ToArray();
 
         private static KeyValuePair<string, Action> Case(string name, Action test) => new KeyValuePair<string, Action>(name, test);
@@ -199,6 +201,7 @@ namespace ParcelCascade.Specifications
                     Check(game.Score - score == p.ScoreGain && remaining - game.Remaining(p.Color) == p.UsefulDeliveries,
                         "predicted effects differ");
                     Equal(game.CopyBoard(), control.CopyBoard());
+                    Check(game.Status == p.StatusAfter && game.MovesLeft == p.MovesLeftAfter, "seeded preview outcome differs");
                 }
             }
         }
@@ -295,6 +298,39 @@ namespace ParcelCascade.Specifications
                 Equal(board, game.CopyBoard());
                 Check(game.Score == 0 && game.MovesLeft == 10 && !game.CanUndo && game.CopyHistory().Length == 0,
                     "connectivity query mutated state");
+            }
+        }
+        private static void PreviewOutcomeEdges()
+        {
+            var rules = new[] {
+                new LevelRules(3, 3, 1, 42, 2, 0),
+                new LevelRules(3, 3, 1, 42, 2, 1),
+                new LevelRules(3, 3, 2, 42, 10, 0),
+                new LevelRules(3, 3, 2, 42, 0, 1) };
+            var outcomes = new[] { SessionStatus.Won, SessionStatus.Lost, SessionStatus.Playing, SessionStatus.Playing };
+            for (int i = 0; i < rules.Length; i++)
+            {
+                var game = new GameSession(rules[i], new int[9]);
+                var preview = game.Preview(0);
+                Check(preview.StatusAfter == outcomes[i] && preview.MovesLeftAfter == rules[i].MoveLimit - 1,
+                    "wrong predicted outcome");
+                Check(game.Status == SessionStatus.Playing && game.MovesLeft == rules[i].MoveLimit, "preview consumed state");
+                game.Tap(0);
+                Check(game.Status == preview.StatusAfter && game.MovesLeft == preview.MovesLeftAfter,
+                    "executed outcome differs");
+            }
+        }
+        private static void PreviewOutcomeNoOp()
+        {
+            foreach (bool win in new[] { false, true })
+            {
+                var game = new GameSession(new LevelRules(3, 3, 1, 42, win ? 1 : 0, win ? 0 : 100), new int[9]);
+                var invalid = game.Preview(-1);
+                Check(!invalid.IsLegal && invalid.StatusAfter == game.Status && invalid.MovesLeftAfter == game.MovesLeft,
+                    "invalid query predicts state consumption");
+                game.Tap(0); var terminal = game.Preview(0);
+                Check(!terminal.IsLegal && terminal.StatusAfter == game.Status && terminal.MovesLeftAfter == 0,
+                    "terminal query changed outcome");
             }
         }
         private static void InvalidRules()
