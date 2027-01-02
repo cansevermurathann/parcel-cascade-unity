@@ -71,8 +71,23 @@ The report scope is EditMode only: it does not certify Play Mode, a player build
 UI layout or actual platform save/restart. Record the actual Editor version; the
 runner reports it when present in XML and otherwise leaves it unknown.
 
-The seven Python runner tests use simulated process/XML responses, not Unity.
+The ten Python runner tests use simulated process/XML responses, not Unity.
 They verify the reporting protocol, including rejecting stale previous results.
 The current workspace still has no Unity Editor, so no checkbox above was closed
 by adding or testing this runner. Primary command reference:
 https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/reference-command-line.html
+
+The runner restricts discovery to `ParcelCascade.Tests` and verifies exact test
+case names plus `ParcelCascade.Specifications.UnityCoreTests` fixture identity.
+Missing, duplicate or unrelated passing cases cannot substitute for expected
+coverage. `tools/unity_expected_tests.json` is generated from the executable
+shared C# suite using `--list-tests`; CI fails if it drifts. After adding/removing
+a specification, build/run the Release suite and regenerate with:
+
+```sh
+python tools/check_unity_manifest.py --write
+```
+
+This compares expected coverage, not authenticity of externally edited reports.
+Keep XML and logs from the actual Editor run. Protocol tests still simulate
+Unity responses and do not count as Editor execution.

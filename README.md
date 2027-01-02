@@ -247,6 +247,14 @@ The command records fresh XML/logs/report under ignored `Logs/UnityAcceptance`.
 It rejects missing or incomplete results even if the Editor exits successfully.
 See [Unity acceptance](docs/UNITY_ACCEPTANCE.md) for paths, timeout options, exit
 codes and evidence scope. Python protocol tests run with
-`python -m unittest discover -s tools/tests -v`; CI runs those seven tests on
+`python -m unittest discover -s tools/tests -v`; CI runs those ten tests on
 Linux/Windows using simulated Editor responses. Those tests are separate from
 the 40 C# specifications and do not execute Unity.
+
+Unity acceptance now checks the exact expected case names and fixture, not only
+a passing count. The tracked manifest is generated from `--list-tests` in the
+headless C# runner; CI checks synchronization with
+`python tools/check_unity_manifest.py`. After changing specifications, build
+Release and use `python tools/check_unity_manifest.py --write` to regenerate.
+Ten Python protocol tests reject incomplete, duplicate or unrelated passing XML.
+These checks still do not replace a real Editor run.
