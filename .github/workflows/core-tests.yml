@@ -29,3 +29,5 @@ jobs:
         run: python tools/validate_project.py
       - name: Test Unity acceptance runner protocol (no Editor execution)
         run: python -m unittest discover -s tools/tests -v
+      - name: Check expected Unity test manifest against executable specifications
+        run: python tools/check_unity_manifest.py

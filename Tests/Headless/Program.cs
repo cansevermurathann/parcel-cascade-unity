@@ -1,6 +1,15 @@
 using System;
 using ParcelCascade.Specifications;
 
+if (args.Length == 1 && args[0] == "--list-tests")
+{
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+        schema = 1, assembly = "ParcelCascade.Tests", fixture = "ParcelCascade.Specifications.UnityCoreTests",
+        tests = Array.ConvertAll(CoreSpecifications.Cases, test => test.Key)
+    }));
+    return 0;
+}
+
 if (args.Length > 0) return ParcelCascade.Diagnostics.SaveInspector.Run(args, Console.Out, Console.Error);
 
 int failed = 0;
